@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Melukis Graf Interaktif</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:linear-gradient(135deg,#e3f2fd,#f3e5f5,#fffde7);padding:16px;color:#172033}
+h1{text-align:center;color:#1a237e;margin:8px 0 4px;font-size:32px}
+.subtitle{text-align:center;margin:0 0 14px;font-weight:bold;color:#374151}
+.app{max-width:1180px;margin:auto;display:grid;grid-template-columns:360px 1fr;gap:18px}
+.panel,.game{background:white;border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:16px}
+.badge{display:inline-block;padding:6px 12px;border-radius:20px;background:#1a237e;color:white;font-weight:bold;margin-bottom:8px}
+.level{display:inline-block;padding:5px 10px;border-radius:20px;font-size:13px;font-weight:bold;margin-left:6px}
+.low{background:#e8f5e9;color:#1b5e20}.mid{background:#fff3e0;color:#e65100}.high{background:#ffebee;color:#b71c1c}
+.question{font-size:17px;font-weight:bold;line-height:1.45;background:#eef2ff;padding:12px;border-radius:12px}
+.instruction{text-align:left;background:#fffde7;border-left:6px solid #f9a825;padding:12px;border-radius:12px;line-height:1.45;margin-top:12px}
+button{border:0;border-radius:12px;padding:11px 14px;margin:5px 3px;cursor:pointer;font-weight:bold;font-size:15px}
+.primary{background:#1e88e5;color:white}.danger{background:#e53935;color:white}.gray{background:#e5e7eb;color:#111827}.green{background:#2e7d32;color:white}.purple{background:#6a1b9a;color:white}
+.controls{margin-top:10px;display:flex;flex-wrap:wrap;gap:4px}
+.scoreBox{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.scoreItem{background:#f3e5f5;border-radius:12px;padding:12px;text-align:center;font-weight:bold}
+.status{margin-top:10px;padding:12px;border-radius:12px;background:#f1f5f9;font-weight:bold;line-height:1.45}
+.correct{background:#e8f5e9;color:#1b5e20}.wrong{background:#ffebee;color:#b71c1c}
+.canvasWrap{width:100%;overflow:auto;border:3px solid #263238;border-radius:16px;background:#fafafa}
+svg{width:100%;min-width:650px;height:520px;display:block;touch-action:none;user-select:none}
+.edge{stroke:#263238;stroke-width:4;fill:none}.multi1{stroke:#1565c0}.multi2{stroke:#c2185b}
+.loop{stroke:#6a1b9a;stroke-width:4;fill:none}
+.node{cursor:pointer}.node circle{fill:#ffca28;stroke:#1a237e;stroke-width:4}.node.selected circle{fill:#4fc3f7;stroke:#d50000}
+.node text{font-weight:bold;font-size:18px;pointer-events:none}
+.small{font-size:13px;color:#4b5563;line-height:1.35}
+.summary{max-width:1180px;margin:16px auto 0;background:white;border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:16px;display:none}
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #ddd;padding:8px;text-align:left}th{background:#e3f2fd}
+@media(max-width:900px){.app{grid-template-columns:1fr}svg{min-width:580px;height:480px}}
+</style>
+</head>
+<body>
+<h1>🕸️ MISI MELUKIS GRAF</h1>
+<p class="subtitle">Game interaktif: Graf Mudah, Graf Berbilang Tepi dan Graf Bergelung</p>
+
+<div class="app">
+<div class="panel">
+<span class="badge" id="qNo">Soalan 1</span>
+<span class="level low" id="levelTag">Aras Rendah</span>
+<div class="question" id="questionText"></div>
+<div class="instruction">
+<b>Cara Main:</b><br>
+1. Klik bucu pertama, contohnya A.<br>
+2. Klik bucu kedua, contohnya B. Tepi AB akan muncul.<br>
+3. Untuk graf berbilang tepi, klik pasangan bucu yang sama sekali lagi.<br>
+4. Untuk gelung, klik satu bucu dahulu, kemudian tekan <b>Tambah Gelung</b>.<br>
+5. Untuk gerakkan titik, gunakan butang <b>Mod Gerak Titik</b>.
+</div>
+<div class="controls">
+<button class="primary" onclick="submitAnswer()">Hantar Jawapan</button>
+<button class="purple" onclick="addLoop()">Tambah Gelung</button>
+<button class="green" onclick="toggleMoveMode()" id="moveBtn">Mod Gerak Titik: OFF</button>
+<button class="danger" onclick="undoEdge()">Padam Tepi Akhir</button>
+<button class="gray" onclick="clearEdges()">Kosongkan Tepi</button>
+<button class="green" onclick="nextQuestion()">Soalan Seterusnya</button>
+<button class="gray" onclick="resetGame()">Mula Semula</button>
+</div>
+<div class="scoreBox">
+<div class="scoreItem">Markah<br><span id="score">0</span>/60</div>
+<div class="scoreItem">Selesai<br><span id="done">0</span>/6</div>
+</div>
+<div class="status" id="status">Sedia untuk mula. Klik dua bucu untuk hasilkan tepi.</div>
+<p class="small">Tips: Jika mahu susun bucu, tekan Mod Gerak Titik. Selepas selesai susun, tutup semula mod gerak untuk bina tepi.</p>
+</div>
+
+<div class="game">
+<div class="canvasWrap">
+<svg id="svg" viewBox="0 0 780 520">
+<g id="edgesLayer"></g>
+<g id="nodesLayer"></g>
+</svg>
+</div>
+</div>
+</div>
+
+<div class="summary" id="summary">
+<h2>📊 Keputusan Akhir</h2>
+<p id="finalScore"></p>
+<table>
+<thead><tr><th>Soalan</th><th>Aras</th><th>Status</th><th>Markah</th></tr></thead>
+<tbody id="resultRows"></tbody>
+</table>
+</div>
+
+<script>
+const questions=[
+{level:"Aras Rendah",cls:"low",text:"Lukis GRAF MUDAH dengan 3 bucu A, B dan C serta 2 tepi: AB dan BC. Tiada gelung dan tiada tepi berbilang.",nodes:["A","B","C"],required:{"A-B":1,"B-C":1},loops:{},marks:10},
+{level:"Aras Rendah",cls:"low",text:"Lukis GRAF MUDAH berbentuk segi tiga dengan 3 bucu A, B dan C. Tepi yang perlu ada ialah AB, AC dan BC.",nodes:["A","B","C"],required:{"A-B":1,"A-C":1,"B-C":1},loops:{},marks:10},
+{level:"Aras Rendah",cls:"low",text:"Lukis GRAF BERGELUNG dengan 3 bucu A, B dan C. Tepi yang perlu ada ialah AB, BC dan satu gelung pada bucu C.",nodes:["A","B","C"],required:{"A-B":1,"B-C":1},loops:{"C":1},marks:10},
+{level:"Aras Sederhana",cls:"mid",text:"Lukis GRAF BERBILANG TEPI dengan 3 bucu A, B dan C. Bina dua tepi antara A dan B, serta satu tepi antara B dan C.",nodes:["A","B","C"],required:{"A-B":2,"B-C":1},loops:{},marks:10},
+{level:"Aras Sederhana",cls:"mid",text:"Lukis graf dengan 4 bucu A, B, C dan D. Bina tepi AB, BC, CD, AD dan satu gelung pada bucu A.",nodes:["A","B","C","D"],required:{"A-B":1,"B-C":1,"C-D":1,"A-D":1},loops:{"A":1},marks:10},
+{level:"Aras Tinggi",cls:"high",text:"Cabaran: Lukis graf campuran dengan 4 bucu A, B, C dan D. Bina dua tepi antara A dan B, satu tepi BC, satu tepi CD, satu tepi AD dan satu gelung pada bucu D.",nodes:["A","B","C","D"],required:{"A-B":2,"B-C":1,"C-D":1,"A-D":1},loops:{"D":1},marks:10}
+];
+
+let qIndex=0,score=0,done=0,selected=null,nodes={},edges=[],submitted={},results=[],moveMode=false;
+const svg=document.getElementById("svg"),edgesLayer=document.getElementById("edgesLayer"),nodesLayer=document.getElementById("nodesLayer");
+
+function pairKey(a,b){return [a,b].sort().join("-")}
+function loadQuestion(){
+ const q=questions[qIndex];
+ document.getElementById("qNo").textContent="Soalan "+(qIndex+1);
+ const tag=document.getElementById("levelTag"); tag.textContent=q.level; tag.className="level "+q.cls;
+ document.getElementById("questionText").textContent=q.text;
+ selected=null;edges=[];moveMode=false;document.getElementById("moveBtn").textContent="Mod Gerak Titik: OFF";
+ createNodes(q.nodes);draw();setStatus("Klik dua bucu untuk hasilkan tepi.","");
+}
+function createNodes(labels){
+ nodes={}; const pos={A:{x:170,y:150},B:{x:500,y:150},C:{x:500,y:360},D:{x:170,y:360}};
+ labels.forEach(l=>nodes[l]={x:pos[l].x,y:pos[l].y,label:l});
+}
+function draw(){edgesLayer.innerHTML="";nodesLayer.innerHTML="";drawEdges();drawNodes()}
+function drawEdges(){
+ const countMap={};
+ edges.forEach((e,idx)=>{
+  if(e.type==="loop") drawLoop(e,idx);
+  else{const key=pairKey(e.a,e.b);countMap[key]=(countMap[key]||0)+1;drawLine(e,countMap[key])}
+ });
+}
+function drawLine(e,count){
+ const a=nodes[e.a],b=nodes[e.b]; if(!a||!b)return;
+ const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=b.x-a.x,dy=b.y-a.y,len=Math.sqrt(dx*dx+dy*dy)||1,nx=-dy/len,ny=dx/len,offset=(count-1)*28;
+ const path=document.createElementNS("http://www.w3.org/2000/svg","path");
+ if(count===1){path.setAttribute("d",`M ${a.x} ${a.y} L ${b.x} ${b.y}`);path.setAttribute("class","edge")}
+ else{const x1=a.x+nx*offset,y1=a.y+ny*offset,x2=b.x+nx*offset,y2=b.y+ny*offset,cx=mx+nx*offset*2.2,cy=my+ny*offset*2.2;path.setAttribute("d",`M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`);path.setAttribute("class",count%2===0?"edge multi1":"edge multi2")}
+ edgesLayer.appendChild(path);
+}
+function drawLoop(e,idx){
+ const n=nodes[e.a]; if(!n)return;
+ const path=document.createElementNS("http://www.w3.org/2000/svg","path");
+ path.setAttribute("d",`M ${n.x} ${n.y-22} C ${n.x-70} ${n.y-95}, ${n.x+70} ${n.y-95}, ${n.x} ${n.y-22}`);
+ path.setAttribute("class","loop"); edgesLayer.appendChild(path);
+}
+function drawNodes(){
+ Object.values(nodes).forEach(n=>{
+  const g=document.createElementNS("http://www.w3.org/2000/svg","g");
+  g.setAttribute("class","node"+(selected===n.label?" selected":""));
+  g.setAttribute("transform",`translate(${n.x},${n.y})`);
+  g.dataset.label=n.label;
+  const c=document.createElementNS("http://www.w3.org/2000/svg","circle"); c.setAttribute("r",25);
+  const t=document.createElementNS("http://www.w3.org/2000/svg","text"); t.setAttribute("text-anchor","middle"); t.setAttribute("dominant-baseline","middle"); t.textContent=n.label;
+  g.appendChild(c);g.appendChild(t);
+  g.addEventListener("click",nodeClick);
+  g.addEventListener("pointerdown",startMove);
+  nodesLayer.appendChild(g);
+ });
+}
+function nodeClick(evt){
+ if(moveMode)return;
+ const label=evt.currentTarget.dataset.label;
+ if(!selected){selected=label;setStatus("Bucu "+label+" dipilih. Sekarang klik bucu kedua.","");}
+ else if(selected===label){selected=null;setStatus("Pilihan dibatalkan.","");}
+ else{edges.push({type:"edge",a:selected,b:label});setStatus("Tepi "+selected+label+" berjaya dibina.","");selected=null;}
+ draw();
+}
+function toggleMoveMode(){
+ moveMode=!moveMode; selected=null;
+ document.getElementById("moveBtn").textContent=moveMode?"Mod Gerak Titik: ON":"Mod Gerak Titik: OFF";
+ setStatus(moveMode?"Mod gerak titik aktif. Seret bucu untuk ubah kedudukan.":"Mod gerak ditutup. Klik dua bucu untuk bina tepi.","");
+ draw();
+}
+let dragNode=null;
+function startMove(evt){
+ if(!moveMode)return;
+ evt.preventDefault();
+ dragNode=evt.currentTarget.dataset.label;
+ svg.setPointerCapture(evt.pointerId);
+ svg.addEventListener("pointermove",moveNode);
+ svg.addEventListener("pointerup",endMove,{once:true});
+}
+function getSvgPoint(evt){
+ const pt=svg.createSVGPoint(); pt.x=evt.clientX; pt.y=evt.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+function moveNode(evt){
+ if(!dragNode)return;
+ const p=getSvgPoint(evt);
+ nodes[dragNode].x=Math.max(50,Math.min(730,p.x));
+ nodes[dragNode].y=Math.max(60,Math.min(470,p.y));
+ draw();
+}
+function endMove(){svg.removeEventListener("pointermove",moveNode);dragNode=null}
+function addLoop(){
+ if(!selected){setStatus("Klik satu bucu dahulu, kemudian tekan Tambah Gelung.","wrong");return}
+ edges.push({type:"loop",a:selected});setStatus("Gelung pada bucu "+selected+" berjaya ditambah.","");selected=null;draw();
+}
+function undoEdge(){edges.pop();setStatus("Tepi terakhir dipadam.","");draw()}
+function clearEdges(){edges=[];selected=null;setStatus("Semua tepi dikosongkan.","");draw()}
+function edgeCounts(){
+ const req={},loops={};
+ edges.forEach(e=>{if(e.type==="loop")loops[e.a]=(loops[e.a]||0)+1;else{const k=pairKey(e.a,e.b);req[k]=(req[k]||0)+1}});
+ return {req,loops};
+}
+function compareExact(a,b){const keys=new Set([...Object.keys(a),...Object.keys(b)]);for(const k of keys){if((a[k]||0)!==(b[k]||0))return false}return true}
+function submitAnswer(){
+ if(submitted[qIndex]){setStatus("Soalan ini sudah dihantar. Tekan Soalan Seterusnya.","");return}
+ const q=questions[qIndex], got=edgeCounts(), ok=compareExact(got.req,q.required)&&compareExact(got.loops,q.loops);
+ submitted[qIndex]=true;done++;
+ if(ok){score+=q.marks;results[qIndex]={status:"Betul",marks:q.marks,level:q.level};setStatus("Tahniah! Graf betul. +"+q.marks+" markah.","correct")}
+ else{results[qIndex]={status:"Kurang tepat",marks:0,level:q.level};setStatus("Kurang tepat. Jawapan diperlukan: "+formatExpected(q),"wrong")}
+ document.getElementById("score").textContent=score;document.getElementById("done").textContent=done;
+ if(done===questions.length)showSummary();
+}
+function formatExpected(q){
+ const e=Object.entries(q.required).map(([k,v])=>v+" tepi "+k).join(", ");
+ const l=Object.entries(q.loops).map(([k,v])=>v+" gelung pada "+k).join(", ");
+ return [e,l].filter(Boolean).join(", ");
+}
+function nextQuestion(){if(qIndex<questions.length-1){qIndex++;loadQuestion()}else showSummary()}
+function showSummary(){
+ const box=document.getElementById("summary");box.style.display="block";
+ document.getElementById("finalScore").textContent="Jumlah markah: "+score+"/60";
+ const rows=document.getElementById("resultRows");rows.innerHTML="";
+ questions.forEach((q,i)=>{const r=results[i]||{status:"Belum dihantar",marks:0,level:q.level};rows.innerHTML+=`<tr><td>Soalan ${i+1}</td><td>${r.level}</td><td>${r.status}</td><td>${r.marks}/10</td></tr>`});
+ box.scrollIntoView({behavior:"smooth"});
+}
+function setStatus(text,type){const s=document.getElementById("status");s.textContent=text;s.className="status";if(type==="correct")s.classList.add("correct");if(type==="wrong")s.classList.add("wrong")}
+function resetGame(){qIndex=0;score=0;done=0;selected=null;submitted={};results=[];document.getElementById("score").textContent=0;document.getElementById("done").textContent=0;document.getElementById("summary").style.display="none";loadQuestion()}
+loadQuestion();
+</script>
+</body>
+</html>
